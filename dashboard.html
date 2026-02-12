@@ -1,0 +1,281 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard | Minh Tùng Enterprise</title>
+
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0F62FE">
+
+<style>
+:root{
+--primary:#0F62FE;
+--dark:#111;
+--light:#f4f4f4;
+--success:#16a34a;
+--danger:#dc2626;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,Arial}
+
+body{background:#f9fafb;color:#111;}
+
+header{
+background:var(--primary);
+color:#fff;
+padding:16px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+button{
+padding:8px 14px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+font-weight:600;
+}
+
+.btn-primary{background:var(--primary);color:#fff}
+.btn-success{background:var(--success);color:#fff}
+.btn-danger{background:var(--danger);color:#fff}
+
+.container{
+max-width:1200px;
+margin:auto;
+padding:20px;
+}
+
+.stats{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+gap:16px;
+margin-bottom:20px;
+}
+
+.card{
+background:#fff;
+padding:16px;
+border-radius:10px;
+box-shadow:0 2px 6px rgba(0,0,0,.06);
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+background:#fff;
+border-radius:10px;
+overflow:hidden;
+}
+
+th,td{
+padding:10px;
+border-bottom:1px solid #eee;
+text-align:left;
+font-size:14px;
+}
+
+th{
+background:#f3f4f6;
+}
+
+tr:hover{background:#f9fafb}
+
+footer{
+text-align:center;
+margin-top:30px;
+color:#666;
+font-size:13px;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📊 Dashboard Leads</h2>
+<div>
+<button class="btn-success" onclick="exportCSV()">Export CSV</button>
+<button class="btn-danger" onclick="logout()">Logout</button>
+</div>
+</header>
+
+<div class="container">
+
+<div class="stats">
+<div class="card">
+<h3 id="totalLeads">0</h3>
+<p>Tổng Leads</p>
+</div>
+
+<div class="card">
+<h3 id="todayLeads">0</h3>
+<p>Leads Hôm Nay</p>
+</div>
+
+<div class="card">
+<h3 id="onlineStatus">Offline</h3>
+<p>Trạng Thái</p>
+</div>
+</div>
+
+<div class="card">
+<h3>Danh Sách Khách Hàng</h3>
+<table>
+<thead>
+<tr>
+<th>Họ Tên</th>
+<th>SĐT</th>
+<th>Loại</th>
+<th>Ghi chú</th>
+<th>Thời gian</th>
+</tr>
+</thead>
+<tbody id="leadTable">
+</tbody>
+</table>
+</div>
+
+</div>
+
+<footer>
+© 2026 Minh Tùng Enterprise Dashboard
+</footer>
+
+<script>
+(function(){
+
+"use strict";
+
+/* ===== AUTH CHECK ===== */
+
+if(localStorage.getItem("auth")!=="true"){
+alert("Chưa đăng nhập.");
+location.href="login.html";
+return;
+}
+
+/* ===== LOAD DATA SAFE ===== */
+
+function getLeads(){
+try{
+return JSON.parse(localStorage.getItem("queue")||"[]");
+}catch(e){
+return [];
+}
+}
+
+/* ===== RENDER ===== */
+
+function render(){
+const data=getLeads();
+const table=document.getElementById("leadTable");
+table.innerHTML="";
+
+let todayCount=0;
+const today=new Date().toDateString();
+
+data.forEach(item=>{
+const tr=document.createElement("tr");
+
+tr.innerHTML=`
+<td>${escapeHTML(item.name||"")}</td>
+<td>${escapeHTML(item.phone||"")}</td>
+<td>${escapeHTML(item.type||"")}</td>
+<td>${escapeHTML(item.note||"")}</td>
+<td>${formatDate(item.time)}</td>
+`;
+
+table.appendChild(tr);
+
+if(new Date(item.time).toDateString()===today){
+todayCount++;
+}
+});
+
+document.getElementById("totalLeads").innerText=data.length;
+document.getElementById("todayLeads").innerText=todayCount;
+}
+
+/* ===== ESCAPE XSS SAFE ===== */
+
+function escapeHTML(str){
+return str.replace(/[&<>'"]/g,function(tag){
+const chars={
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+"'":"&#39;",
+'"':"&quot;"
+};
+return chars[tag]||tag;
+});
+}
+
+/* ===== FORMAT DATE ===== */
+
+function formatDate(time){
+if(!time) return "";
+const d=new Date(time);
+return d.toLocaleString("vi-VN");
+}
+
+/* ===== EXPORT CSV SAFE ===== */
+
+window.exportCSV=function(){
+const data=getLeads();
+if(data.length===0){
+alert("Không có dữ liệu.");
+return;
+}
+
+let csv="Họ Tên,SĐT,Loại,Ghi chú,Thời gian\n";
+
+data.forEach(d=>{
+csv+=`"${d.name}","${d.phone}","${d.type}","${d.note}","${formatDate(d.time)}"\n`;
+});
+
+const blob=new Blob([csv],{type:"text/csv"});
+const link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download="leads.csv";
+link.click();
+}
+
+/* ===== ONLINE STATUS ===== */
+
+function updateStatus(){
+const el=document.getElementById("onlineStatus");
+if(navigator.onLine){
+el.innerText="Online";
+el.style.color="green";
+}else{
+el.innerText="Offline";
+el.style.color="red";
+}
+}
+
+window.addEventListener("online",updateStatus);
+window.addEventListener("offline",updateStatus);
+
+/* ===== LOGOUT ===== */
+
+window.logout=function(){
+localStorage.removeItem("auth");
+location.href="login.html";
+}
+
+/* ===== INIT ===== */
+
+render();
+updateStatus();
+
+})();
+</script>
+
+</body>
+</html>
+Đã gửi
+Viết cho

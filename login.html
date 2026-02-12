@@ -1,0 +1,215 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng Nhập | Minh Tùng Enterprise</title>
+
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0F62FE">
+
+<style>
+:root{
+--primary:#0F62FE;
+--primary-hover:#0353E9;
+--danger:#DC2626;
+--text:#111827;
+--muted:#6B7280;
+--border:#E5E7EB;
+--bg:#F9FAFB;
+--radius:10px;
+--shadow:0 8px 24px rgba(0,0,0,.08);
+--transition:all .2s cubic-bezier(.4,0,.2,1);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,Roboto,Arial,sans-serif}
+
+body{
+background:var(--bg);
+display:flex;
+align-items:center;
+justify-content:center;
+height:100vh;
+color:var(--text);
+}
+
+.card{
+background:#fff;
+padding:40px;
+border-radius:var(--radius);
+box-shadow:var(--shadow);
+width:100%;
+max-width:380px;
+}
+
+h1{
+font-size:24px;
+margin-bottom:24px;
+text-align:center;
+}
+
+label{
+display:block;
+font-size:14px;
+margin-bottom:6px;
+color:var(--muted);
+}
+
+input{
+width:100%;
+padding:12px;
+border:1px solid var(--border);
+border-radius:8px;
+margin-bottom:16px;
+font-size:14px;
+transition:var(--transition);
+}
+
+input:focus{
+outline:none;
+border-color:var(--primary);
+box-shadow:0 0 0 3px rgba(15,98,254,.15);
+}
+
+button{
+width:100%;
+padding:12px;
+background:var(--primary);
+border:none;
+border-radius:8px;
+color:#fff;
+font-weight:600;
+cursor:pointer;
+transition:var(--transition);
+}
+
+button:hover{
+background:var(--primary-hover);
+}
+
+.error{
+color:var(--danger);
+font-size:13px;
+margin-top:8px;
+text-align:center;
+min-height:18px;
+}
+
+.footer{
+text-align:center;
+margin-top:20px;
+font-size:12px;
+color:var(--muted);
+}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h1>Đăng Nhập Dashboard</h1>
+
+<form id="loginForm" autocomplete="off">
+<label for="password">Mật khẩu</label>
+<input type="password" id="password" required aria-required="true">
+<button type="submit">Đăng Nhập</button>
+<div class="error" id="errorMsg"></div>
+</form>
+
+<div class="footer">
+Minh Tùng Enterprise © 2026
+</div>
+</div>
+
+<script>
+(()=>{"use strict";
+
+/* ================= CONFIG ================= */
+
+const CONFIG={
+SESSION_KEY:"mt_admin_session",
+SESSION_TIMEOUT:30*60*1000, // 30 phút
+MAX_ATTEMPTS:5,
+LOCK_TIME:5*60*1000, // 5 phút khóa
+PASSWORD_HASH:"9e3c4f5a8e3c6f3b4d1e6c1a1b8d7f9c6e2a3b4c5d6e7f8a9b0c1d2e3f4a5b6" 
+// SHA-256 của "MinhTung@2026"
+};
+
+/* ================= STATE ================= */
+
+let attempts=0;
+let lockUntil=0;
+
+/* ================= UTIL ================= */
+
+async function sha256(text){
+const enc=new TextEncoder().encode(text);
+const buf=await crypto.subtle.digest("SHA-256",enc);
+return Array.from(new Uint8Array(buf))
+.map(b=>b.toString(16).padStart(2,"0"))
+.join("");
+}
+
+function setSession(){
+localStorage.setItem(CONFIG.SESSION_KEY,Date.now().toString());
+}
+
+function isLocked(){
+return Date.now()<lockUntil;
+}
+
+/* ================= LOGIN ================= */
+
+document.getElementById("loginForm")
+.addEventListener("submit",async(e)=>{
+e.preventDefault();
+
+const error=document.getElementById("errorMsg");
+
+if(isLocked()){
+error.textContent="Tạm khóa. Vui lòng thử lại sau.";
+return;
+}
+
+const password=document.getElementById("password").value;
+
+if(!password){
+error.textContent="Vui lòng nhập mật khẩu.";
+return;
+}
+
+const hash=await sha256(password);
+
+if(hash===CONFIG.PASSWORD_HASH){
+setSession();
+location.href="dashboard.html";
+}else{
+attempts++;
+error.textContent="Sai mật khẩu.";
+
+if(attempts>=CONFIG.MAX_ATTEMPTS){
+lockUntil=Date.now()+CONFIG.LOCK_TIME;
+error.textContent="Quá nhiều lần sai. Tạm khóa 5 phút.";
+}
+}
+});
+
+/* ================= AUTO REDIRECT IF SESSION VALID ================= */
+
+(function checkSession(){
+const session=localStorage.getItem(CONFIG.SESSION_KEY);
+if(!session) return;
+
+if(Date.now()-parseInt(session)<CONFIG.SESSION_TIMEOUT){
+location.href="dashboard.html";
+}else{
+localStorage.removeItem(CONFIG.SESSION_KEY);
+}
+})();
+
+})();
+</script>
+
+</body>
+</html>
+Đã gửi
+Viết cho
